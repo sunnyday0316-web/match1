@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>시니어 두뇌 활성 짝 맞추기</title>
+    <style>
+        :root {
+            --bg-color: #fdfdfd;
+            --card-back: #1a5276;
+            --card-front: #ffffff;
+            --primary-color: #d35400;
+            --success-color: #27ae60;
+            --match-color: #f1c40f;
+            --font-main: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+        }
+
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* 시작 화면 */
+        #setup-screen {
+            text-align: center;
+            background: white;
+            padding: 40px;
+            border-radius: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            z-index: 10;
+            max-width: 90%;
+        }
+
+        h1 {
+            font-size: 3rem;
+            color: var(--primary-color);
+            margin-bottom: 20px;
+        }
+
+        .desc {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+            color: #555;
+        }
+
+        select {
+            font-size: 1.8rem;
+            padding: 10px;
+            margin-bottom: 20px;
+            border-radius: 10px;
+            border: 3px solid var(--primary-color);
+            width: 100%;
+            max-width: 300px;
+            text-align: center;
+            cursor: pointer;
+        }
+
+        .btn-start {
+            font-size: 2rem;
+            font-weight: bold;
+            padding: 15px 40px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            width: 100%;
+            max-width: 300px;
+        }
+
+        .btn-start:hover {
+            transform: scale(1.05);
+        }
+
+        /* 게임 화면 */
+        #game-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 850px;
+            z-index: 5;
+            padding: 10px;
+        }
+
+        .status-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            font-size: 1.6rem;
+            font-weight: bold;
+            margin-bottom: 15px;
+            background: #fff;
+            padding: 15px;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        }
+
+        .grid {
+            display: grid;
+            gap: 10px;
+            perspective: 1000px;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+
+        /* 카드 디자인 */
+        .card {
+            aspect-ratio: 1/1;
+            position: relative;
+            cursor: pointer;
+            transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card.matched {
+            transform: rotateY(180deg);
+            cursor: default;
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 15px;
+            font-size: 3.8rem;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .card-back {
+            background-color: var(--card-back);
+            border: 4px solid #fff;
+        }
+
+        .card-back::after {
+            content: "?";
+            color: white;
+            font-weight: bold;
+            font-size: 2.5rem;
+        }
+
+        .card-front {
+            background-color: var(--card-front);
+            transform: rotateY(180deg);
+            border: 4px solid #eee;
+        }
+
+        /* 맞춘 카드: 그림 뚜렷하게 유지 및 테두리 강조 */
+        .card.matched .card-front {
+            border: 6px solid var(--match-color);
+            background-color: #fff9e6;
+            box-shadow: 0 0 15px rgba(241, 196, 15, 0.4);
+        }
+
+        /* 결과 창 */
+        #result-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 40px;
+            border-radius: 30px;
+            box-shadow: 0 0 100px rgba(0,0,0,0.5);
+            text-align: center;
+            z-index: 100;
+            display: none;
+            width: 80%;
+            max-width: 500px;
+        }
+
+        #result-modal h2 {
+            font-size: 3.5rem;
+            color: var(--success-color);
+            margin-bottom: 15px;
+        }
+
+        #result-modal p {
+            font-size: 1.8rem;
+            margin: 20px 0;
+        }
+
+        /* 폭죽용 캔버스 */
+        #fireworks-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+            display: none;
+        }
+
+        @media (max-width: 600px) {
+            .card-face { font-size: 2.5rem; }
+            .card-back::after { font-size: 1.5rem; }
+            h1 { font-size: 2rem; }
+            .status-bar { font-size: 1.1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 설정 화면 -->
+    <div id="setup-screen">
+        <h1>그림 짝 맞추기</h1>
+        <p class="desc">똑같은 그림 2개를 찾아보세요!</p>
+        <div style="margin-bottom: 25px;">
+            <label style="font-size: 1.5rem; font-weight: bold; display: block; margin-bottom: 10px;">판 크기를 선택하세요:</label>
+            <select id="grid-size">
+                <option value="2">쉬움 (2 x 2)</option>
+                <option value="4" selected>보통 (4 x 4)</option>
+                <option value="6">도전 (6 x 6)</option>
+            </select>
+        </div>
+        <button class="btn-start" onclick="initGame()">게임 시작하기</button>
+    </div>
+
+    <!-- 게임 화면 -->
+    <div id="game-screen">
+        <div class="status-bar">
+            <span id="match-text">찾은 짝: 0 / 0</span>
+            <span id="move-text">시도: 0회</span>
+        </div>
+        <div id="board" class="grid"></div>
+        <button onclick="location.reload()" style="margin-top: 20px; font-size: 1.2rem; cursor: pointer; padding: 10px 20px; border-radius: 10px; border: 1px solid #ccc; background: #eee;">그만하기</button>
+    </div>
+
+    <!-- 폭죽 효과용 캔버스 -->
+    <canvas id="fireworks-canvas"></canvas>
+
+    <!-- 결과 안내창 -->
+    <div id="result-modal">
+        <h2>🎉 참 잘하셨습니다! 🎉</h2>
+        <p id="final-score"></p>
+        <button class="btn-start" onclick="location.reload()">다시 하기</button>
+    </div>
+
+    <script>
+        // 변별력이 높은 아이콘 리스트 (색상과 형태가 뚜렷한 것 위주)
+        const icons = [
+            '🍎', '🍌', '🍇', '🍉', '🌽', '🥕', '🎁', '🎈',
+            '🐶', '🐱', '🦁', '🐘', '⚽', '🚗', '🏠', '☀️',
+            '🌸', '🍕', '🍦', '🍩', '🥑', '🦋', '🐟', '🍄'
+        ];
+        
+        let gridSize, totalPairs, flippedCards = [], matchedPairs = 0, moves = 0, isLock = false;
+        let audioCtx = null;
+
+        /**
+         * 피셔-예이츠 셔플 알고리즘
+         * 배열의 요소를 무작위로 완벽하게 섞어줍니다.
+         */
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function playSound(type) {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'flip') {
+                osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+            } else if (type === 'match') {
+                osc.frequency.setValueAtTime(523, audioCtx.currentTime);
+                osc.frequency.setValueAtTime(659, audioCtx.currentTime + 0.1);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'firework') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(Math.random() * 150 + 50, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 0.5);
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.5);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+            }
+        }
+
+        function initGame() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+
+            gridSize = parseInt(document.getElementById('grid-size').value);
+            totalPairs = (gridSize * gridSize) / 2;
+            matchedPairs = 0;
+            moves = 0;
+            flippedCards = [];
+            isLock = false;
+
+            document.getElementById('setup-screen').style.display = 'none';
+            document.getElementById('game-screen').style.display = 'flex';
+            
+            const board = document.getElementById('board');
+            board.style.gridTemplateColumns = `repeat(${gridSize}, 1fr)`;
+            board.innerHTML = '';
+
+            // 1. 필요한 개수만큼 아이콘 선택
+            let selectedIcons = icons.slice(0, totalPairs);
+            // 2. 쌍을 맞추기 위해 2개씩 복사
+            let gameIcons = [...selectedIcons, ...selectedIcons];
+            // 3. 피셔-예이츠 알고리즘으로 무작위 섞기
+            shuffle(gameIcons);
+
+            // 4. 카드 생성 및 배치
+            gameIcons.forEach((icon) => {
+                const card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = `
+                    <div class="card-face card-back"></div>
+                    <div class="card-face card-front">${icon}</div>
+                `;
+                card.dataset.icon = icon;
+                card.onclick = () => flipCard(card);
+                board.appendChild(card);
+            });
+
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('match-text').textContent = `찾은 짝: ${matchedPairs} / ${totalPairs}`;
+            document.getElementById('move-text').textContent = `시도: ${moves}회`;
+        }
+
+        function flipCard(card) {
+            // 이미 뒤집혔거나, 맞췄거나, 처리 중일 때는 클릭 방지
+            if (isLock || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+
+            playSound('flip');
+            card.classList.add('flipped');
+            flippedCards.push(card);
+
+            if (flippedCards.length === 2) {
+                isLock = true; // 다른 카드 클릭 못하게 잠금
+                moves++;
+                updateUI();
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            const [c1, c2] = flippedCards;
+            const isMatch = c1.dataset.icon === c2.dataset.icon;
+
+            if (isMatch) {
+                setTimeout(() => {
+                    playSound('match');
+                    c1.classList.add('matched');
+                    c2.classList.add('matched');
+                    matchedPairs++;
+                    updateUI();
+                    flippedCards = [];
+                    isLock = false; // 잠금 해제
+
+                    if (matchedPairs === totalPairs) winGame();
+                }, 500);
+            } else {
+                // 짝이 안 맞으면 1초간 보여준 뒤 다시 뒤집기
+                setTimeout(() => {
+                    c1.classList.remove('flipped');
+                    c2.classList.remove('flipped');
+                    flippedCards = [];
+                    isLock = false; // 잠금 해제
+                }, 1000);
+            }
+        }
+
+        function winGame() {
+            setTimeout(() => {
+                document.getElementById('result-modal').style.display = 'block';
+                document.getElementById('final-score').textContent = `총 ${moves}번 시도해서 모두 맞추셨습니다! 대단하세요!`;
+                startFireworks();
+            }, 500);
+        }
+
+        // --- 폭죽 효과 엔진 ---
+        const canvas = document.getElementById('fireworks-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        let fireworkTimer = null;
+
+        function startFireworks() {
+            canvas.style.display = 'block';
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            fireworkTimer = setInterval(() => {
+                if (document.getElementById('result-modal').style.display === 'none') {
+                    clearInterval(fireworkTimer);
+                    return;
+                }
+                playSound('firework');
+            }, 550);
+
+            animate();
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.size = Math.random() * 5 + 3;
+                this.speedX = (Math.random() - 0.5) * 14;
+                this.speedY = (Math.random() - 0.5) * 14;
+                this.opacity = 1;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                this.speedY += 0.18; 
+                this.opacity -= 0.012;
+            }
+            draw() {
+                ctx.globalAlpha = this.opacity;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function animate() {
+            if (document.getElementById('result-modal').style.display === 'none') return;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (Math.random() < 0.18) {
+                const x = Math.random() * canvas.width;
+                const y = Math.random() * canvas.height * 0.7;
+                const color = `hsl(${Math.random() * 360}, 100%, 50%)`;
+                for (let i = 0; i < 40; i++) {
+                    particles.push(new Particle(x, y, color));
+                }
+            }
+
+            particles.forEach((p, i) => {
+                p.update();
+                p.draw();
+                if (p.opacity <= 0) particles.splice(i, 1);
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', () => {
+            if (canvas.style.display === 'block') {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            }
+        });
+    </script>
+</body>
+</html>
